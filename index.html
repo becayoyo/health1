@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電子病歷 / EMR / Dossier médical / 電子カルテ</title>
+<style>
+  :root{
+    --ink:#1b2a35; --muted:#5b6b78; --line:#d9e2e8; --bg:#f2f6f8; --card:#ffffff;
+    --brand:#0d6e8a; --brand-soft:#e3f2f7; --alert:#b3261e; --alert-soft:#fdecea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","Noto Sans JP","PingFang TC","Microsoft JhengHei","Hiragino Sans","Segoe UI",Roboto,sans-serif;
+    line-height:1.6}
+  .wrap{max-width:900px;margin:0 auto;padding:20px 16px 40px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .langs{display:flex;gap:6px;flex-wrap:wrap}
+  .langs button,.print{border:1px solid var(--brand);background:#fff;color:var(--brand);
+    padding:7px 14px;border-radius:999px;font-size:14px;cursor:pointer;font-family:inherit}
+  .langs button[aria-pressed="true"]{background:var(--brand);color:#fff}
+  .langs button:focus-visible,.print:focus-visible{outline:3px solid #8fd0e3;outline-offset:2px}
+  header.top{background:linear-gradient(135deg,#0d6e8a,#1b8fae);color:#fff;border-radius:14px;padding:22px 24px;
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  header.top h1{margin:0;font-size:24px}
+  header.top p{margin:4px 0 0;opacity:.9;font-size:14px}
+  .meta{font-size:13px;text-align:right;opacity:.95}
+  .alert{margin-top:14px;background:var(--alert-soft);border:1px solid #f0b9b5;border-left:6px solid var(--alert);
+    color:var(--alert);border-radius:10px;padding:12px 16px;font-weight:600;display:flex;gap:10px;align-items:center}
+  .alert span.ic{font-size:20px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:16px;padding:18px 20px}
+  section h2{margin:0 0 12px;font-size:17px;color:var(--brand);display:flex;align-items:center;gap:8px}
+  section h2::before{content:"";width:5px;height:18px;background:var(--brand);border-radius:3px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .field{background:var(--brand-soft);border-radius:10px;padding:10px 14px}
+  .field .k{font-size:12px;color:var(--muted)}
+  .field .v{font-size:17px;font-weight:600}
+  .field .v small{font-weight:400;color:var(--muted);font-size:12px}
+  .na{color:#8a98a3;font-weight:400}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12.5px;color:var(--muted);font-weight:600;background:#f7fafb}
+  tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;background:var(--brand-soft);color:var(--brand);white-space:nowrap}
+  .tag.red{background:var(--alert-soft);color:var(--alert)}
+  .note{font-size:12.5px;color:var(--muted);margin-top:10px}
+  .sign{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:8px}
+  .sign div{border-top:1px solid var(--ink);padding-top:6px;font-size:13px;color:var(--muted);min-height:44px}
+  footer{margin-top:18px;font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:600px){
+    .meta{text-align:left}
+    table,thead,tbody,tr,th,td{display:block}
+    thead{display:none}
+    tr{border-bottom:1px solid var(--line);padding:8px 0}
+    td{border:none;padding:2px 4px}
+    td[data-label]::before{content:attr(data-label) "：";color:var(--muted);font-size:12px}
+  }
+  @media print{
+    body{background:#fff}
+    .toolbar{display:none}
+    section,header.top{break-inside:avoid;box-shadow:none}
+    header.top{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .alert,.field,.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="toolbar">
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="zh" aria-pressed="true">中文</button>
+      <button data-lang="en" aria-pressed="false">English</button>
+      <button data-lang="fr" aria-pressed="false">Français</button>
+      <button data-lang="ja" aria-pressed="false">日本語</button>
+    </div>
+    <button class="print" onclick="window.print()" data-i18n="print">列印</button>
+  </div>
+
+  <header class="top">
+    <div>
+      <h1 data-i18n="title">電子病歷</h1>
+      <p data-i18n="subtitle">Electronic Medical Record</p>
+    </div>
+    <div class="meta">
+      <div><span data-i18n="recDate">建檔／列印日期</span>：<span id="today"></span></div>
+    </div>
+  </header>
+
+  <div class="alert" role="alert">
+    <span class="ic">⚠</span>
+    <span data-i18n="alertText">過敏警示：海鮮過敏</span>
+  </div>
+
+  <!-- 1. Patient -->
+  <section>
+    <h2 data-i18n="secPatient">病患基本資料</h2>
+    <div class="grid">
+      <div class="field"><div class="k" data-i18n="name">姓名</div><div class="v" id="v-name">游雲 <small>(You Yun)</small></div></div>
+      <div class="field"><div class="k" data-i18n="dob">出生日期</div><div class="v" data-i18n="dobValue">1999/9/9</div></div>
+      <div class="field"><div class="k" data-i18n="age">年齡</div><div class="v"><span id="age"></span> <small data-i18n="ageUnit">歲</small></div></div>
+      <div class="field"><div class="k" data-i18n="sex">性別</div><div class="v na" data-i18n="notProvided">未提供</div></div>
+      <div class="field"><div class="k" data-i18n="height">身高</div><div class="v">168 <small>cm</small></div></div>
+      <div class="field"><div class="k" data-i18n="weight">體重</div><div class="v">55 <small>kg</small></div></div>
+      <div class="field"><div class="k">BMI</div><div class="v"><span id="bmi"></span> <small data-i18n="bmiNote">（正常範圍）</small></div></div>
+    </div>
+  </section>
+
+  <!-- 2. Allergy -->
+  <section>
+    <h2 data-i18n="secAllergy">過敏史</h2>
+    <table>
+      <thead><tr>
+        <th data-i18n="thAllergen">過敏原</th><th data-i18n="thType">類別</th><th data-i18n="thReaction">反應／嚴重度</th>
+      </tr></thead>
+      <tbody><tr>
+        <td data-label-key="thAllergen"><span class="tag red" data-i18n="seafood">海鮮</span></td>
+        <td data-label-key="thType" data-i18n="foodAllergy">食物過敏</td>
+        <td data-label-key="thReaction" class="na" data-i18n="notProvided">未提供</td>
+      </tr></tbody>
+    </table>
+  </section>
+
+  <!-- 3. History -->
+  <section>
+    <h2 data-i18n="secHistory">過去病史／慢性疾病</h2>
+    <table>
+      <thead><tr>
+        <th data-i18n="thDx">診斷</th><th data-i18n="thCat">科別／類別</th><th data-i18n="thStatus">狀態</th><th data-i18n="thNote">備註</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td data-label-key="thDx"><b data-i18n="gout">痛風</b></td>
+          <td data-label-key="thCat" data-i18n="catMetabolic">代謝性疾病</td>
+          <td data-label-key="thStatus"><span class="tag" data-i18n="history">病史</span></td>
+          <td data-label-key="thNote">—</td>
+        </tr>
+        <tr>
+          <td data-label-key="thDx"><b data-i18n="rhinitis">過敏性鼻炎</b></td>
+          <td data-label-key="thCat" data-i18n="catAllergy">過敏／免疫</td>
+          <td data-label-key="thStatus"><span class="tag" data-i18n="history">病史</span></td>
+          <td data-label-key="thNote">—</td>
+        </tr>
+        <tr>
+          <td data-label-key="thDx"><b data-i18n="disc">第五腰椎椎間盤狹窄</b></td>
+          <td data-label-key="thCat" data-i18n="catSpine">骨科／脊椎</td>
+          <td data-label-key="thStatus"><span class="tag" data-i18n="history">病史</span></td>
+          <td data-label-key="thNote" data-i18n="discNote">原始資料為「第五腱椎」，依文意判讀為第五腰椎（L5），請臨床確認。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. Surgery -->
+  <section>
+    <h2 data-i18n="secSurgery">手術史</h2>
+    <table>
+      <thead><tr>
+        <th data-i18n="thDate">日期</th><th data-i18n="thProc">手術名稱</th><th data-i18n="thNote">備註</th>
+      </tr></thead>
+      <tbody><tr>
+        <td data-label-key="thDate">2020/05</td>
+        <td data-label-key="thProc"><b data-i18n="appendectomy">闌尾切除術（盲腸手術）</b></td>
+        <td data-label-key="thNote">—</td>
+      </tr></tbody>
+    </table>
+  </section>
+
+  <!-- 5. Prevention -->
+  <section>
+    <h2 data-i18n="secPrevent">預防保健</h2>
+    <table>
+      <thead><tr>
+        <th data-i18n="thItem">項目</th><th data-i18n="thFreq">頻率</th><th data-i18n="thPeriod">期間</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td data-label-key="thItem"><b data-i18n="flu">流感疫苗接種</b></td>
+          <td data-label-key="thFreq" data-i18n="freqYear">每年一次</td>
+          <td data-label-key="thPeriod" data-i18n="last3y">近三年皆有接種</td>
+        </tr>
+        <tr>
+          <td data-label-key="thItem"><b data-i18n="dental">洗牙（牙結石清除）</b></td>
+          <td data-label-key="thFreq" data-i18n="freqHalf">每半年一次</td>
+          <td data-label-key="thPeriod" data-i18n="last6y">近六年持續</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 data-i18n="secConfirm">醫療人員確認</h2>
+    <div class="sign">
+      <div data-i18n="physician">主治醫師簽名</div>
+      <div data-i18n="signDate">日期</div>
+    </div>
+  </section>
+
+  <footer data-i18n="disclaimer">本病歷依病患提供之資訊整理，僅供記錄參考；未提供之欄位已標示，需由醫療人員確認。</footer>
+</div>
+
+<script>
+const I18N = {
+  zh: {
+    _title:"電子病歷", _lang:"zh-Hant", _locale:"zh-TW",
+    title:"電子病歷", subtitle:"Electronic Medical Record · Dossier médical · 電子カルテ",
+    print:"列印", recDate:"建檔／列印日期",
+    alertText:"過敏警示：海鮮過敏",
+    secPatient:"病患基本資料", name:"姓名", dob:"出生日期", dobValue:"1999 年 9 月 9 日",
+    age:"年齡", ageUnit:"歲", sex:"性別", height:"身高", weight:"體重",
+    bmiNote:"（正常範圍）", notProvided:"未提供",
+    secAllergy:"過敏史", thAllergen:"過敏原", thType:"類別", thReaction:"反應／嚴重度",
+    seafood:"海鮮", foodAllergy:"食物過敏",
+    secHistory:"過去病史／慢性疾病", thDx:"診斷", thCat:"科別／類別", thStatus:"狀態", thNote:"備註",
+    gout:"痛風", catMetabolic:"代謝性疾病", history:"病史",
+    rhinitis:"過敏性鼻炎", catAllergy:"過敏／免疫",
+    disc:"第五腰椎椎間盤狹窄", catSpine:"骨科／脊椎",
+    discNote:"原始資料為「第五腱椎」，依文意判讀為第五腰椎（L5），請臨床確認。",
+    secSurgery:"手術史", thDate:"日期", thProc:"手術名稱", appendectomy:"闌尾切除術（盲腸手術）",
+    secPrevent:"預防保健", thItem:"項目", thFreq:"頻率", thPeriod:"期間",
+    flu:"流感疫苗接種", freqYear:"每年一次", last3y:"近三年皆有接種",
+    dental:"洗牙（牙結石清除）", freqHalf:"每半年一次", last6y:"近六年持續",
+    secConfirm:"醫療人員確認", physician:"主治醫師簽名", signDate:"日期",
+    disclaimer:"本病歷依病患提供之資訊整理，僅供記錄參考；未提供之欄位已標示，需由醫療人員確認。"
+  },
+  en: {
+    _title:"Electronic Medical Record", _lang:"en", _locale:"en-US",
+    title:"Electronic Medical Record", subtitle:"電子病歷 · Dossier médical · 電子カルテ",
+    print:"Print", recDate:"Record / print date",
+    alertText:"ALLERGY ALERT: Seafood allergy",
+    secPatient:"Patient Demographics", name:"Name", dob:"Date of birth", dobValue:"September 9, 1999",
+    age:"Age", ageUnit:"years", sex:"Sex", height:"Height", weight:"Weight",
+    bmiNote:"(normal range)", notProvided:"Not provided",
+    secAllergy:"Allergies", thAllergen:"Allergen", thType:"Type", thReaction:"Reaction / severity",
+    seafood:"Seafood", foodAllergy:"Food allergy",
+    secHistory:"Past Medical History / Chronic Conditions", thDx:"Diagnosis", thCat:"Specialty / category", thStatus:"Status", thNote:"Notes",
+    gout:"Gout", catMetabolic:"Metabolic", history:"History of",
+    rhinitis:"Allergic rhinitis", catAllergy:"Allergy / immunology",
+    disc:"Intervertebral disc stenosis at L5 (5th lumbar vertebra)", catSpine:"Orthopedics / spine",
+    discNote:"Source text reads “第五腱椎”; interpreted as the 5th lumbar vertebra (L5). Please confirm clinically.",
+    secSurgery:"Surgical History", thDate:"Date", thProc:"Procedure", appendectomy:"Appendectomy",
+    secPrevent:"Preventive Care", thItem:"Item", thFreq:"Frequency", thPeriod:"Period",
+    flu:"Influenza vaccination", freqYear:"Once a year", last3y:"Received every year for the past 3 years",
+    dental:"Dental cleaning (scaling)", freqHalf:"Every 6 months", last6y:"Ongoing for the past 6 years",
+    secConfirm:"Clinician Confirmation", physician:"Attending physician signature", signDate:"Date",
+    disclaimer:"This record was compiled from information provided by the patient, for reference only. Fields not provided are marked and must be confirmed by medical staff."
+  },
+  fr: {
+    _title:"Dossier médical électronique", _lang:"fr", _locale:"fr-FR",
+    title:"Dossier médical électronique", subtitle:"電子病歷 · Electronic Medical Record · 電子カルテ",
+    print:"Imprimer", recDate:"Date de création / d'impression",
+    alertText:"ALERTE ALLERGIE : allergie aux fruits de mer",
+    secPatient:"Informations du patient", name:"Nom", dob:"Date de naissance", dobValue:"9 septembre 1999",
+    age:"Âge", ageUnit:"ans", sex:"Sexe", height:"Taille", weight:"Poids",
+    bmiNote:"(plage normale)", notProvided:"Non renseigné",
+    secAllergy:"Allergies", thAllergen:"Allergène", thType:"Type", thReaction:"Réaction / gravité",
+    seafood:"Fruits de mer", foodAllergy:"Allergie alimentaire",
+    secHistory:"Antécédents médicaux / maladies chroniques", thDx:"Diagnostic", thCat:"Spécialité / catégorie", thStatus:"Statut", thNote:"Remarques",
+    gout:"Goutte", catMetabolic:"Métabolique", history:"Antécédent",
+    rhinitis:"Rhinite allergique", catAllergy:"Allergologie / immunologie",
+    disc:"Rétrécissement du disque intervertébral en L5 (5e vertèbre lombaire)", catSpine:"Orthopédie / rachis",
+    discNote:"Le texte source indique « 第五腱椎 » ; interprété comme la 5e vertèbre lombaire (L5). À confirmer cliniquement.",
+    secSurgery:"Antécédents chirurgicaux", thDate:"Date", thProc:"Intervention", appendectomy:"Appendicectomie",
+    secPrevent:"Prévention et suivi", thItem:"Élément", thFreq:"Fréquence", thPeriod:"Période",
+    flu:"Vaccination antigrippale", freqYear:"Une fois par an", last3y:"Réalisée chaque année ces 3 dernières années",
+    dental:"Détartrage dentaire", freqHalf:"Tous les 6 mois", last6y:"Régulier depuis 6 ans",
+    secConfirm:"Validation par le soignant", physician:"Signature du médecin traitant", signDate:"Date",
+    disclaimer:"Ce dossier a été établi à partir des informations fournies par le patient, à titre indicatif. Les champs non renseignés sont signalés et doivent être confirmés par le personnel médical."
+  },
+  ja: {
+    _title:"電子カルテ", _lang:"ja", _locale:"ja-JP",
+    title:"電子カルテ", subtitle:"電子病歷 · Electronic Medical Record · Dossier médical",
+    print:"印刷", recDate:"作成／印刷日",
+    alertText:"アレルギー警告：海鮮（魚介類）アレルギー",
+    secPatient:"患者基本情報", name:"氏名", dob:"生年月日", dobValue:"1999年9月9日",
+    age:"年齢", ageUnit:"歳", sex:"性別", height:"身長", weight:"体重",
+    bmiNote:"（標準範囲）", notProvided:"未記載",
+    secAllergy:"アレルギー歴", thAllergen:"アレルゲン", thType:"分類", thReaction:"症状／重症度",
+    seafood:"海鮮（魚介類）", foodAllergy:"食物アレルギー",
+    secHistory:"既往歴・慢性疾患", thDx:"診断名", thCat:"診療科／分類", thStatus:"状態", thNote:"備考",
+    gout:"痛風", catMetabolic:"代謝性疾患", history:"既往歴",
+    rhinitis:"アレルギー性鼻炎", catAllergy:"アレルギー・免疫",
+    disc:"第5腰椎の椎間板狭窄", catSpine:"整形外科・脊椎",
+    discNote:"原資料は「第五腱椎」と記載。文脈から第5腰椎（L5）と解釈。臨床での確認が必要です。",
+    secSurgery:"手術歴", thDate:"日付", thProc:"術式", appendectomy:"虫垂切除術（盲腸の手術）",
+    secPrevent:"予防・健康管理", thItem:"項目", thFreq:"頻度", thPeriod:"期間",
+    flu:"インフルエンザワクチン接種", freqYear:"年1回", last3y:"過去3年間、毎年接種",
+    dental:"歯のクリーニング（歯石除去）", freqHalf:"半年に1回", last6y:"過去6年間継続",
+    secConfirm:"医療従事者確認", physician:"担当医署名", signDate:"日付",
+    disclaimer:"本カルテは患者から提供された情報に基づく記録であり、参考用です。未記載の項目は明示しており、医療従事者による確認が必要です。"
+  }
+};
+
+let current = "zh";
+
+function t(key){ return (I18N[current] && I18N[current][key]) || I18N.zh[key] || key; }
+
+function render(lang){
+  current = lang;
+  const d = I18N[lang];
+  document.documentElement.lang = d._lang;
+  document.title = d._title;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-label-key]").forEach(el => { el.setAttribute("data-label", t(el.dataset.labelKey)); });
+  document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  document.getElementById("today").textContent =
+    new Date().toLocaleDateString(d._locale, {year:"numeric", month:"long", day:"numeric"});
+}
+
+// Computed values
+(function(){
+  const dob = new Date(1999, 8, 9), now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  const m = now.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age--;
+  document.getElementById("age").textContent = age;
+  const bmi = 55 / Math.pow(1.68, 2);
+  document.getElementById("bmi").textContent = bmi.toFixed(1);
+})();
+
+document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => render(b.dataset.lang)));
+render("zh");
+</script>
+</body>
+</html>
